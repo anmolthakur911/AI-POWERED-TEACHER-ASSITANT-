@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - AI Teacher Assistant{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Greeting Section -->
+    <div class="greeting">
+        <h2 id="greeting-text">Welcome back, Teacher! 👋</h2>
+        <p>Ready to create something amazing today? Let's make teaching easier and more effective together.</p>
+    </div>
+
+    <!-- Feature Cards -->
+    <div class="feature-grid">
+        <!-- Lesson Planner Card -->
+        <div class="feature-card">
+            <div class="feature-icon">📚</div>
+            <h3>Lesson Planner</h3>
+            <p>Create engaging, curriculum-aligned lesson plans in minutes. Just tell me the topic, and I'll handle the
+                rest!</p>
+            <a href="/lesson-planner" class="btn btn-primary">
+                <i class="fas fa-wand-magic-sparkles"></i> Start Planning
+            </a>
+        </div>
+
+        <!-- Quiz Generator Card -->
+        <div class="feature-card">
+            <div class="feature-icon">✍️</div>
+            <h3>Quiz Generator</h3>
+            <p>Generate custom quizzes with answer keys instantly. Perfect for assessments, practice tests, or homework!
+            </p>
+            <a href="/quiz-generator" class="btn btn-primary">
+                <i class="fas fa-lightbulb"></i> Create Quiz
+            </a>
+        </div>
+
+        <!-- Content Summarizer Card -->
+        <div class="feature-card">
+            <div class="feature-icon">📄</div>
+            <h3>Content Summarizer</h3>
+            <p>Turn lengthy chapters into concise, easy-to-understand summaries. Save time and help students grasp key
+                concepts faster.</p>
+            <a href="/summarizer" class="btn btn-primary">
+                <i class="fas fa-compress"></i> Summarize Now
+            </a>
+        </div>
+
+        <!-- Student Analytics Card -->
+        <div class="feature-card">
+            <div class="feature-icon">📊</div>
+            <h3>Student Analytics</h3>
+            <p>Get actionable insights into student performance. Identify strengths, weaknesses, and personalized
+                recommendations.</p>
+            <a href="/analytics" class="btn btn-primary">
+                <i class="fas fa-chart-line"></i> Analyze Performance
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="stats-section">
+        <h3><i class="fas fa-chart-pie"></i> Your Impact at a Glance</h3>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="lesson-count">0</div>
+                <div class="stat-label">Lesson Plans Created</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="quiz-count">0</div>
+                <div class="stat-label">Quizzes Generated</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="summary-count">0</div>
+                <div class="stat-label">Summaries Created</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="analysis-count">0</div>
+                <div class="stat-label">Students Analyzed</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Tips Section -->
+    <div class="stats-section" style="margin-top: 2rem;">
+        <h3><i class="fas fa-star"></i> Quick Tips for Better Results</h3>
+        <div style="padding: 1rem; background: var(--bg-tertiary); border-radius: var(--radius-lg); margin-top: 1rem;">
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+                    <i class="fas fa-check-circle" style="color: var(--success); margin-right: 0.5rem;"></i>
+                    <strong>Be specific:</strong> The more details you provide, the better the results!
+                </li>
+                <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+                    <i class="fas fa-check-circle" style="color: var(--success); margin-right: 0.5rem;"></i>
+                    <strong>Review and customize:</strong> Use the generated content as a starting point and add your
+                    personal touch.
+                </li>
+                <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border-color);">
+                    <i class="fas fa-check-circle" style="color: var(--success); margin-right: 0.5rem;"></i>
+                    <strong>Save your work:</strong> Copy results to your clipboard or export to PDF for later use.
+                </li>
+                <li style="padding: 0.75rem 0;">
+                    <i class="fas fa-check-circle" style="color: var(--success); margin-right: 0.5rem;"></i>
+                    <strong>Experiment:</strong> Try different difficulty levels and question types to find what works
+                    best for your students.
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Update greeting based on time of day
+    document.addEventListener('DOMContentLoaded', () => {
+        const greetingEl = document.getElementById('greeting-text');
+        const greeting = AITeacherAssistant.getTimeBasedGreeting();
+        greetingEl.textContent = `${greeting}, Teacher! 👋`;
+
+        // Load stats
+        loadStats();
+    });
+
+    async function loadStats() {
+        try {
+            const response = await fetch('/api/stats');
+            const data = await response.json();
+
+            // Update stats (placeholder for now - will be populated from database)
+            document.getElementById('lesson-count').textContent = '0';
+            document.getElementById('quiz-count').textContent = '0';
+            document.getElementById('summary-count').textContent = '0';
+            document.getElementById('analysis-count').textContent = '0';
+
+            // Animate the numbers
+            animateValue('lesson-count', 0, 0, 1000);
+            animateValue('quiz-count', 0, 0, 1000);
+            animateValue('summary-count', 0, 0, 1000);
+            animateValue('analysis-count', 0, 0, 1000);
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+
+    function animateValue(id, start, end, duration) {
+        const element = document.getElementById(id);
+        const range = end - start;
+        const increment = range / (duration / 16);
+        let current = start;
+
+        const timer = setInterval(() => {
+            current += increment;
+            if ((increment > 0 && current >= end) || (increment < 0 && current <= end)) {
+                current = end;
+                clearInterval(timer);
+            }
+            element.textContent = Math.floor(current);
+        }, 16);
+    }
+</script>
+{% endblock %}

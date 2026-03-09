@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Lesson Planner - AI Teacher Assistant{% endblock %}
+
+{% block content %}
+<div class="lesson-planner">
+    <h2 class="page-title"><i class="fas fa-book"></i> Lesson Planner</h2>
+    <p class="page-subtitle">Let's create an engaging lesson plan together! Just tell me what you'd like to teach.</p>
+
+    <div class="form-container">
+        <form id="lesson-form">
+            <div class="form-group">
+                <label for="subject">
+                    <i class="fas fa-graduation-cap"></i> What subject are you teaching?
+                </label>
+                <select id="subject" name="subject" required>
+                    <option value="">Choose a subject...</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Biology">Biology</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="English">English</option>
+                    <option value="History">History</option>
+                    <option value="Geography">Geography</option>
+                    <option value="Economics">Economics</option>
+                    <option value="Business Studies">Business Studies</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="topic">
+                    <i class="fas fa-lightbulb"></i> What's the topic?
+                </label>
+                <input type="text" id="topic" name="topic"
+                    placeholder="e.g., Photosynthesis, Quadratic Equations, World War II..." required>
+                <small class="text-muted">Be as specific as you'd like - the more details, the better!</small>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="grade_level">
+                        <i class="fas fa-users"></i> Grade Level
+                    </label>
+                    <select id="grade_level" name="grade_level" required>
+                        <option value="">Select grade...</option>
+                        <option value="Grade 6">Grade 6</option>
+                        <option value="Grade 7">Grade 7</option>
+                        <option value="Grade 8">Grade 8</option>
+                        <option value="Grade 9">Grade 9</option>
+                        <option value="Grade 10">Grade 10</option>
+                        <option value="Grade 11">Grade 11</option>
+                        <option value="Grade 12">Grade 12</option>
+                        <option value="Undergraduate">Undergraduate</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="duration">
+                        <i class="fas fa-clock"></i> Class Duration (minutes)
+                    </label>
+                    <input type="number" id="duration" name="duration" value="45" min="15" max="180" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-large">
+                <i class="fas fa-wand-magic-sparkles"></i> Create My Lesson Plan
+            </button>
+        </form>
+    </div>
+
+    <div id="result-container" class="result-container" style="display:none;">
+        <h3><i class="fas fa-check-circle" style="color: var(--success);"></i> Your Lesson Plan is Ready!</h3>
+        <div id="lesson-result" class="result-content"></div>
+        <div class="result-actions">
+            <button onclick="copyResult()" class="btn btn-secondary">
+                <i class="fas fa-copy"></i> Copy to Clipboard
+            </button>
+            <button onclick="exportPDF()" class="btn btn-secondary">
+                <i class="fas fa-file-pdf"></i> Export as PDF
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentLessonId = null;
+
+    // Setup auto-save
+    AITeacherAssistant.setupAutoSave('lesson-form', 'lesson-planner-draft');
+
+    document.getElementById('lesson-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        // Validate form
+        if (!AITeacherAssistant.validateForm(e.target)) {
+            return;
+        }
+
+        const formData = {
+            subject: document.getElementById('subject').value,
+            topic: document.getElementById('topic').value,
+            grade_level: document.getElementById('grade_level').value,
+            duration: parseInt(document.getElementById('duration').value)
+        };
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        AITeacherAssistant.setButtonLoading(btn, true);
+        AITeacherAssistant.showLoading('Creating your perfect lesson plan... ✨');
+
+        try {
+            const result = await AITeacherAssistant.apiCall('/lesson/generate', 'POST', formData);
+
+            if (result.success) {
+                currentLessonId = result.lesson_id;
+                displayLessonPlan(result.data);
+                document.getElementById('result-container').style.display = 'block';
+                AITeacherAssistant.showToast('Awesome! Your lesson plan is ready! 🎉', 'success');
+
+                // Scroll to result
+                setTimeout(() => {
+                    AITeacherAssistant.smoothScrollTo(document.getElementById('result-container'));
+                }, 300);
+            } else {
+                AITeacherAssistant.showToast('Oops! ' + (result.error || 'Something went wrong'), 'error');
+            }
+        } catch (error) {
+            AITeacherAssistant.showToast('Failed to generate lesson plan. Please try again!', 'error');
+            console.error(error);
+        } finally {
+            AITeacherAssistant.setButtonLoading(btn, false);
+            AITeacherAssistant.hideLoading();
+        }
+    });
+
+    function displayLessonPlan(lesson) {
+        const content = lesson.full_content || 'No content available';
+        document.getElementById('lesson-result').innerHTML = `<pre>${content}</pre>`;
+    }
+
+    async function exportPDF() {
+        if (!currentLessonId) {
+            AITeacherAssistant.showToast('No lesson plan to export', 'warning');
+            return;
+        }
+        window.open(`/api/lesson/export/${currentLessonId}`, '_blank');
+        AITeacherAssistant.showToast('Opening PDF export...', 'info');
+    }
+
+    function copyResult() {
+        const text = document.getElementById('lesson-result').textContent;
+        AITeacherAssistant.copyToClipboard(text);
+    }
+</script>
+{% endblock %}

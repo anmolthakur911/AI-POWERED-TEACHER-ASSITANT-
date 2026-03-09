@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Generator - AI Teacher Assistant{% endblock %}
+
+{% block content %}
+<div class="quiz-generator">
+    <h2 class="page-title"><i class="fas fa-clipboard-question"></i> Quiz Generator</h2>
+    <p class="page-subtitle">Create engaging quizzes in seconds! Perfect for tests, practice, or homework.</p>
+
+    <div class="form-container">
+        <form id="quiz-form">
+            <div class="form-group">
+                <label for="subject">
+                    <i class="fas fa-book-open"></i> Subject
+                </label>
+                <select id="subject" name="subject" required>
+                    <option value="">Choose a subject...</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Biology">Biology</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="English">English</option>
+                    <option value="History">History</option>
+                    <option value="Geography">Geography</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="topic">
+                    <i class="fas fa-bullseye"></i> What topic should the quiz cover?
+                </label>
+                <input type="text" id="topic" name="topic" placeholder="e.g., Cell Division, Algebra, Shakespeare..."
+                    required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="grade_level">
+                        <i class="fas fa-user-graduate"></i> Grade Level
+                    </label>
+                    <select id="grade_level" name="grade_level" required>
+                        <option value="">Select grade...</option>
+                        <option value="Grade 6">Grade 6</option>
+                        <option value="Grade 7">Grade 7</option>
+                        <option value="Grade 8">Grade 8</option>
+                        <option value="Grade 9">Grade 9</option>
+                        <option value="Grade 10">Grade 10</option>
+                        <option value="Grade 11">Grade 11</option>
+                        <option value="Grade 12">Grade 12</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="difficulty">
+                        <i class="fas fa-signal"></i> Difficulty Level
+                    </label>
+                    <select id="difficulty" name="difficulty" required>
+                        <option value="">Choose difficulty...</option>
+                        <option value="Easy">Easy - Building foundations</option>
+                        <option value="Medium">Medium - Standard level</option>
+                        <option value="Hard">Hard - Challenge them!</option>
+                        <option value="Mixed">Mixed - Variety of levels</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="question_type">
+                        <i class="fas fa-list-check"></i> Question Type
+                    </label>
+                    <select id="question_type" name="question_type" required>
+                        <option value="">Select type...</option>
+                        <option value="MCQ">Multiple Choice (MCQ)</option>
+                        <option value="Short Answer">Short Answer</option>
+                        <option value="Long Answer">Long Answer</option>
+                        <option value="True/False">True/False</option>
+                        <option value="Fill in the Blanks">Fill in the Blanks</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="num_questions">
+                        <i class="fas fa-hashtag"></i> Number of Questions
+                    </label>
+                    <input type="number" id="num_questions" name="num_questions" value="10" min="1" max="50" required>
+                    <small class="text-muted">Between 1 and 50 questions</small>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-large">
+                <i class="fas fa-wand-magic-sparkles"></i> Generate Quiz
+            </button>
+        </form>
+    </div>
+
+    <div id="result-container" class="result-container" style="display:none;">
+        <h3><i class="fas fa-check-circle" style="color: var(--success);"></i> Your Quiz is Ready!</h3>
+        <div id="quiz-result" class="result-content"></div>
+        <div class="result-actions">
+            <button onclick="copyResult()" class="btn btn-secondary">
+                <i class="fas fa-copy"></i> Copy to Clipboard
+            </button>
+            <button onclick="exportPDF()" class="btn btn-secondary">
+                <i class="fas fa-file-pdf"></i> Export as PDF
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentQuizId = null;
+
+    // Setup auto-save
+    AITeacherAssistant.setupAutoSave('quiz-form', 'quiz-generator-draft');
+
+    document.getElementById('quiz-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!AITeacherAssistant.validateForm(e.target)) {
+            return;
+        }
+
+        const formData = {
+            subject: document.getElementById('subject').value,
+            topic: document.getElementById('topic').value,
+            grade_level: document.getElementById('grade_level').value,
+            difficulty: document.getElementById('difficulty').value,
+            question_type: document.getElementById('question_type').value,
+            num_questions: parseInt(document.getElementById('num_questions').value)
+        };
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        AITeacherAssistant.setButtonLoading(btn, true);
+        AITeacherAssistant.showLoading('Crafting engaging questions for you... 📝');
+
+        try {
+            const result = await AITeacherAssistant.apiCall('/quiz/generate', 'POST', formData);
+
+            if (result.success) {
+                currentQuizId = result.quiz_id;
+                displayQuiz(result.data);
+                document.getElementById('result-container').style.display = 'block';
+                AITeacherAssistant.showToast('Perfect! Your quiz is ready to use! 🎯', 'success');
+
+                setTimeout(() => {
+                    AITeacherAssistant.smoothScrollTo(document.getElementById('result-container'));
+                }, 300);
+            } else {
+                AITeacherAssistant.showToast('Oops! ' + (result.error || 'Something went wrong'), 'error');
+            }
+        } catch (error) {
+            AITeacherAssistant.showToast('Failed to generate quiz. Please try again!', 'error');
+            console.error(error);
+        } finally {
+            AITeacherAssistant.setButtonLoading(btn, false);
+            AITeacherAssistant.hideLoading();
+        }
+    });
+
+    function displayQuiz(quiz) {
+        const content = quiz.full_content || 'No content available';
+        document.getElementById('quiz-result').innerHTML = `<pre>${content}</pre>`;
+    }
+
+    async function exportPDF() {
+        if (!currentQuizId) {
+            AITeacherAssistant.showToast('No quiz to export', 'warning');
+            return;
+        }
+        window.open(`/api/quiz/export/${currentQuizId}`, '_blank');
+        AITeacherAssistant.showToast('Opening PDF export...', 'info');
+    }
+
+    function copyResult() {
+        const text = document.getElementById('quiz-result').textContent;
+        AITeacherAssistant.copyToClipboard(text);
+    }
+</script>
+{% endblock %}

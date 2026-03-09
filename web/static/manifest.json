@@ -1,0 +1,35 @@
+{
+    "name": "AI Teacher - Your Personal Tutor",
+    "short_name": "AI Teacher",
+    "description": "Learn anything with your AI-powered personal tutor. Earn XP, unlock achievements, and master any subject!",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#667eea",
+    "theme_color": "#667eea",
+    "orientation": "portrait",
+    "icons": [
+        {
+            "src": "/static/images/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/static/images/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ],
+    "categories": [
+        "education",
+        "productivity"
+    ],
+    "screenshots": [
+        {
+            "src": "/static/images/screenshot1.png",
+            "sizes": "540x720",
+            "type": "image/png"
+        }
+    ]
+}

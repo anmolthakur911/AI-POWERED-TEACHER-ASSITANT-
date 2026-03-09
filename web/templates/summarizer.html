@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Content Summarizer - AI Teacher Assistant{% endblock %}
+
+{% block content %}
+<div class="summarizer">
+    <h2 class="page-title"><i class="fas fa-file-lines"></i> Content Summarizer</h2>
+    <p class="page-subtitle">Turn lengthy content into clear, concise summaries that students will love!</p>
+
+    <div class="form-container">
+        <form id="summary-form">
+            <div class="form-group">
+                <label for="subject">
+                    <i class="fas fa-book"></i> Subject (Optional)
+                </label>
+                <select id="subject" name="subject">
+                    <option value="">Any subject...</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Biology">Biology</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="English">English</option>
+                    <option value="History">History</option>
+                    <option value="Geography">Geography</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="content">
+                    <i class="fas fa-align-left"></i> Paste your content here
+                </label>
+                <textarea id="content" name="content" rows="12" placeholder="Paste the chapter, article, or any text you want to summarize...
+
+The more content you provide, the better the summary will be!" required></textarea>
+                <small class="text-muted" id="char-count">0 characters</small>
+            </div>
+
+            <div class="form-group">
+                <label for="summary_length">
+                    <i class="fas fa-sliders"></i> Summary Length
+                </label>
+                <select id="summary_length" name="summary_length" required>
+                    <option value="short">Short - Quick overview (2-3 paragraphs)</option>
+                    <option value="medium" selected>Medium - Balanced summary (4-6 paragraphs)</option>
+                    <option value="detailed">Detailed - Comprehensive summary (7+ paragraphs)</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-large">
+                <i class="fas fa-compress"></i> Summarize Content
+            </button>
+        </form>
+    </div>
+
+    <div id="result-container" class="result-container" style="display:none;">
+        <h3><i class="fas fa-check-circle" style="color: var(--success);"></i> Summary Complete!</h3>
+        <div id="summary-result" class="result-content"></div>
+        <div class="result-actions">
+            <button onclick="copyResult()" class="btn btn-secondary">
+                <i class="fas fa-copy"></i> Copy Summary
+            </button>
+            <button onclick="exportPDF()" class="btn btn-secondary">
+                <i class="fas fa-file-pdf"></i> Export as PDF
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentSummaryId = null;
+
+    // Character counter
+    const contentArea = document.getElementById('content');
+    const charCount = document.getElementById('char-count');
+
+    contentArea.addEventListener('input', () => {
+        const count = contentArea.value.length;
+        charCount.textContent = `${count} characters`;
+        charCount.style.color = count > 0 ? 'var(--success)' : 'var(--text-muted)';
+    });
+
+    // Setup auto-save
+    AITeacherAssistant.setupAutoSave('summary-form', 'summarizer-draft');
+
+    document.getElementById('summary-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!AITeacherAssistant.validateForm(e.target)) {
+            return;
+        }
+
+        const content = document.getElementById('content').value;
+        if (content.length < 100) {
+            AITeacherAssistant.showToast('Please provide at least 100 characters to summarize', 'warning');
+            return;
+        }
+
+        const formData = {
+            subject: document.getElementById('subject').value || 'General',
+            content: content,
+            summary_length: document.getElementById('summary_length').value
+        };
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        AITeacherAssistant.setButtonLoading(btn, true);
+        AITeacherAssistant.showLoading('Reading and understanding your content... 📖');
+
+        try {
+            const result = await AITeacherAssistant.apiCall('/summary/generate', 'POST', formData);
+
+            if (result.success) {
+                currentSummaryId = result.summary_id;
+                displaySummary(result.data);
+                document.getElementById('result-container').style.display = 'block';
+                AITeacherAssistant.showToast('Done! Here\'s your summary! ✨', 'success');
+
+                setTimeout(() => {
+                    AITeacherAssistant.smoothScrollTo(document.getElementById('result-container'));
+                }, 300);
+            } else {
+                AITeacherAssistant.showToast('Oops! ' + (result.error || 'Something went wrong'), 'error');
+            }
+        } catch (error) {
+            AITeacherAssistant.showToast('Failed to generate summary. Please try again!', 'error');
+            console.error(error);
+        } finally {
+            AITeacherAssistant.setButtonLoading(btn, false);
+            AITeacherAssistant.hideLoading();
+        }
+    });
+
+    function displaySummary(summary) {
+        const content = summary.summary_text || 'No summary available';
+        document.getElementById('summary-result').innerHTML = `<pre>${content}</pre>`;
+    }
+
+    async function exportPDF() {
+        if (!currentSummaryId) {
+            AITeacherAssistant.showToast('No summary to export', 'warning');
+            return;
+        }
+        window.open(`/api/summary/export/${currentSummaryId}`, '_blank');
+        AITeacherAssistant.showToast('Opening PDF export...', 'info');
+    }
+
+    function copyResult() {
+        const text = document.getElementById('summary-result').textContent;
+        AITeacherAssistant.copyToClipboard(text);
+    }
+</script>
+{% endblock %}

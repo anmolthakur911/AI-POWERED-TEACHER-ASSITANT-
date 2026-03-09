@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+
+{% block title %}Chat - AI Teacher{% endblock %}
+
+{% block content %}
+<div class="main-layout">
+    <!-- Left Column: Scoreboard + PDF Upload -->
+    <div class="left-sidebar">
+        <!-- Scoreboard -->
+        <div class="scoreboard-container">
+            <div class="scoreboard-header">
+                <h3><i class="fas fa-trophy"></i> Scoreboard</h3>
+            </div>
+            <div class="scores-list" id="scores-list">
+                <!-- Scores populated by JS -->
+                <p style="text-align: center; color: var(--text-muted); margin-top: 20px;">Select a subject and start a
+                    quiz!</p>
+            </div>
+            <div class="performance-summary" id="performance-summary" style="display:none;">
+                <div style="color:var(--green); margin-bottom:6px; font-weight:700;"><strong>💪 Strong:</strong> <span
+                        id="strongest-subject">-</span></div>
+                <div style="color:var(--red); font-weight:700;"><strong>⚠️ Weak:</strong> <span
+                        id="weakest-subject">-</span></div>
+            </div>
+        </div>
+
+        <!-- PDF Upload -->
+        <div class="pdf-container">
+            <div class="pdf-header">
+                <h3><i class="fas fa-file-pdf"></i> Study Materials</h3>
+            </div>
+            <div style="padding: 15px; border-bottom: 1px solid var(--border-color);">
+                <form id="pdf-upload-form" style="display: flex; flex-direction: column; gap: 10px;">
+                    <input type="file" id="pdf-file" accept=".pdf" required
+                        style="font-family: inherit; font-size: 0.95rem; padding: 8px; width: 100%; font-weight: 500;">
+                    <button type="submit" id="pdf-upload-btn" class="quick-action-btn"
+                        style="width: 100%; justify-content: center;">
+                        <i class="fas fa-upload"></i> Upload PDF
+                    </button>
+                </form>
+            </div>
+            <div class="pdf-list-section" style="padding: 15px; flex: 1; overflow-y: auto;">
+                <div id="pdf-list">
+                    <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">No PDFs uploaded yet.
+                        Select a subject to view resources.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center Column: Chat -->
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="learning-settings">
+                <select id="subject-select" class="setting-select">
+                    <option value="">Select Subject...</option>
+                    <option value="Maths">📐 Maths</option>
+                    <option value="Physics">⚛️ Physics</option>
+                    <option value="Chemistry">🧪 Chemistry</option>
+                    <option value="English">📚 English</option>
+                </select>
+
+                <select id="grade-select" class="setting-select">
+                    <option value="">Grade...</option>
+                    <option value="Elementary">1-5</option>
+                    <option value="Middle School">6-8</option>
+                    <option value="High School">9-12</option>
+                </select>
+
+                <select id="mode-select" class="setting-select">
+                    <option value="learn">💡 Learn</option>
+                    <option value="practice">✍️ Practice/Quiz</option>
+                </select>
+            </div>
+
+            <!-- Gamification Panel -->
+            <div class="gamification-panel" id="gamification-panel" style="display: none;">
+                <div class="level-badge">
+                    <span class="level-number" id="level-number">1</span>
+                    <span class="level-title" id="level-title">Beginner</span>
+                </div>
+                <div class="xp-container">
+                    <div class="xp-bar-bg">
+                        <div class="xp-bar-fill" id="xp-bar" style="width: 0%"></div>
+                    </div>
+                    <div class="xp-text">
+                        <span id="xp-current">0</span> / <span id="xp-needed">100</span> XP
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chat-messages">
+            <!-- Welcome Message -->
+            <div class="message ai-message">
+                <div class="message-avatar">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="message-content">
+                    <p><strong>Hi there! 👋</strong></p>
+                    <p>I'm your AI Teacher. Choose a subject above to get started!</p>
+                    <p><em>Tip: I can also show diagrams and track your progress!</em> 🚀</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <textarea id="chat-input" placeholder="Type your question here... (e.g. 'Explain gravity')"></textarea>
+                <button id="send-button" class="send-button"><i class="fas fa-paper-plane"></i></button>
+            </div>
+
+            <div class="quick-actions">
+                <button class="quick-action-btn" onclick="askQuestion('Explain simply')">
+                    <i class="fas fa-lightbulb"></i> Simplify
+                </button>
+                <button class="quick-action-btn" onclick="askQuestion('Show me a diagram')">
+                    <i class="fas fa-image"></i> Diagram
+                </button>
+                <button class="quick-action-btn" onclick="askQuestion('Give me a quiz')">
+                    <i class="fas fa-tasks"></i> Quiz
+                </button>
+            </div>
+        </div>
+
+    </div>
+    {% endblock %}
+
+    {% block scripts %}
+    <script>
+        let chatHistory = [];
+        let currentSubject = '';
+        let currentGrade = '';
+        let currentMode = 'learn';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Selectors
+            const subjectSelect = document.getElementById('subject-select');
+            const gradeSelect = document.getElementById('grade-select');
+            const modeSelect = document.getElementById('mode-select');
+            const sendBtn = document.getElementById('send-button');
+            const chatInput = document.getElementById('chat-input');
+
+            // Auto-resize
+            chatInput.addEventListener('input', function () {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+
+            // Enter to send
+            chatInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            sendBtn.addEventListener('click', sendMessage);
+
+            // Update State
+            subjectSelect.addEventListener('change', (e) => {
+                currentSubject = e.target.value;
+                if (currentSubject) {
+                    addSystemMessage(`Subject set to ${currentSubject}`);
+                    loadPDFs(currentSubject);
+                }
+            });
+            gradeSelect.addEventListener('change', (e) => currentGrade = e.target.value);
+            modeSelect.addEventListener('change', (e) => currentMode = e.target.value);
+
+            // Initialize Data
+            loadScoreboard();
+
+            // PDF Upload Handler
+            const pdfForm = document.getElementById('pdf-upload-form');
+            pdfForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!currentSubject) {
+                    AITeacherAssistant.showToast('Please select a subject first!', 'warning');
+                    return;
+                }
+
+                const fileInput = document.getElementById('pdf-file');
+                const file = fileInput.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('subject', currentSubject);
+                formData.append('student_id', 1);
+
+                const uploadBtn = document.getElementById('pdf-upload-btn');
+                AITeacherAssistant.setButtonLoading(uploadBtn, true);
+
+                try {
+                    const response = await fetch('/api/pdfs/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+
+                    if (result.success) {
+                        AITeacherAssistant.showToast('PDF uploaded successfully!', 'success');
+                        fileInput.value = '';
+                        loadPDFs(currentSubject);
+                    } else {
+                        AITeacherAssistant.showToast(result.error || 'Upload failed', 'error');
+                    }
+                } catch (err) {
+                    AITeacherAssistant.showToast('Network error during upload', 'error');
+                } finally {
+                    AITeacherAssistant.setButtonLoading(uploadBtn, false);
+                }
+            });
+        });
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            if (!currentSubject) {
+                AITeacherAssistant.showToast('Please select a subject first!', 'warning');
+                return;
+            }
+
+            // UI Updates
+            addMessage(message, 'user');
+            input.value = '';
+            input.style.height = 'auto';
+            showTyping();
+
+            try {
+                const response = await AITeacherAssistant.apiCall('/chat/message', 'POST', {
+                    message,
+                    subject: currentSubject,
+                    grade_level: currentGrade || 'Middle School',
+                    mode: currentMode,
+                    chat_history: chatHistory.slice(-5)
+                });
+
+                removeTyping();
+
+                if (response.success) {
+                    chatHistory.push({ role: 'student', content: message }, { role: 'ai', content: response.data.response });
+
+                    // Add AI Message with Diagram if present
+                    addMessage(response.data.response, 'ai', response.data.diagram);
+
+                    // Update Gamification
+                    if (response.data.gamification) {
+                        updateGamification(response.data.gamification);
+                    }
+
+                    // Refresh Scoreboard in quiz mode
+                    if (currentMode === 'practice') {
+                        loadScoreboard();
+                    }
+                } else {
+                    addMessage('Sorry, I encountered an error.', 'ai');
+                }
+            } catch (e) {
+                removeTyping();
+                addMessage('Network error. Please try again.', 'ai');
+            }
+        }
+
+        function addMessage(text, sender, diagram = null) {
+            const container = document.getElementById('chat-messages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender}-message`;
+
+            let content = formatText(text);
+            if (diagram) {
+                content += `<div class="mermaid">${diagram.replace(/```mermaid/g, '').replace(/```/g, '')}</div>`;
+            }
+
+            msgDiv.innerHTML = `
+        <div class="message-avatar"><i class="fas ${sender === 'ai' ? 'fa-robot' : 'fa-user'}"></i></div>
+        <div class="message-content">${content}</div>
+    `;
+
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+
+            if (diagram) {
+                setTimeout(() => mermaid.init(undefined, msgDiv.querySelector('.mermaid')), 100);
+            }
+        }
+
+        function addSystemMessage(text) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.style.textAlign = 'center';
+            div.style.color = '#94a3b8';
+            div.style.fontSize = '0.85rem';
+            div.style.margin = '10px 0';
+            div.innerText = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function formatText(text) {
+            return text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        }
+
+        function showTyping() {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.id = 'typing-indicator';
+            div.className = 'message ai-message';
+            div.innerHTML = `
+        <div class="message-avatar"><i class="fas fa-robot"></i></div>
+        <div class="message-content">Thinking...</div>
+    `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTyping() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        function updateGamification(data) {
+            const panel = document.getElementById('gamification-panel');
+            panel.style.display = 'flex';
+
+            document.getElementById('level-number').innerText = data.level;
+            document.getElementById('level-title').innerText = data.level_title;
+            document.getElementById('xp-current').innerText = data.xp_in_level;
+            document.getElementById('xp-needed').innerText = data.xp_needed;
+
+            // Animate Bar
+            document.getElementById('xp-bar').style.width = `${data.xp_progress}%`;
+
+            // XP Notification
+            if (data.xp_earned > 0) {
+                const notif = document.createElement('div');
+                notif.innerText = `+${data.xp_earned} XP`;
+                notif.style.position = 'fixed';
+                notif.style.top = '50%';
+                notif.style.left = '50%';
+                notif.style.transform = 'translate(-50%, -50%)';
+                notif.style.background = 'linear-gradient(135deg, #f59e0b, #fbbf24)';
+                notif.style.color = 'white';
+                notif.style.padding = '10px 20px';
+                notif.style.borderRadius = '20px';
+                notif.style.fontWeight = 'bold';
+                notif.style.zIndex = '9999';
+                notif.style.animation = 'fadeOut 2s forwards';
+                document.body.appendChild(notif);
+                setTimeout(() => notif.remove(), 2000);
+            }
+        }
+
+        function askQuestion(q) {
+            document.getElementById('chat-input').value = q;
+            sendMessage();
+        }
+
+        async function loadScoreboard() {
+            try {
+                const res = await AITeacherAssistant.apiCall('/scores/scoreboard?student_id=1');
+                if (res.success && res.data) {
+                    const stats = res.data.subject_stats;
+                    const list = document.getElementById('scores-list');
+                    const summary = document.getElementById('performance-summary');
+
+                    if (Object.keys(stats).length === 0) {
+                        list.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top: 20px;">Start a quiz to see your scores!</p>';
+                        summary.style.display = 'none';
+                        return;
+                    }
+
+                    list.innerHTML = '';
+                    for (const [subj, data] of Object.entries(stats)) {
+                        const iconClass = `subject-${subj.toLowerCase()}`;
+                        let icon = 'fa-book';
+                        if (subj === 'Maths') icon = 'fa-calculator';
+                        if (subj === 'Physics') icon = 'fa-atom';
+                        if (subj === 'Chemistry') icon = 'fa-flask';
+                        if (subj === 'English') icon = 'fa-font';
+
+                        const percentage = (data.average * 10).toFixed(0);
+                        let barColor = 'var(--primary)';
+                        if (percentage >= 80) barColor = 'var(--primary)';
+                        else if (percentage <= 50) barColor = 'var(--danger)';
+                        else if (percentage <= 70) barColor = 'var(--warning)';
+
+                        list.innerHTML += `
+                        <div class="score-item" style="display: block;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                                <span><i class="fas ${icon} ${iconClass}"></i> ${subj}</span>
+                                <span style="color: ${barColor};"><strong>${percentage}%</strong> <small style="color: var(--text-muted);">(${data.attempts} Qs)</small></span>
+                            </div>
+                            <div style="width: 100%; background: var(--border-color); border-radius: var(--radius-pill); height: 12px; overflow: hidden;">
+                                <div style="width: ${percentage}%; background: ${barColor}; height: 100%; border-radius: var(--radius-pill);"></div>
+                            </div>
+                        </div>
+                    `;
+                    }
+
+                    if (res.data.strongest_subject) {
+                        summary.style.display = 'block';
+                        document.getElementById('strongest-subject').innerText = res.data.strongest_subject;
+                        document.getElementById('weakest-subject').innerText = res.data.weakest_subject;
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load scoreboard', e);
+            }
+        }
+
+        async function loadPDFs(subject) {
+            try {
+                const list = document.getElementById('pdf-list');
+                list.innerHTML = '<p style="text-align: center; color: var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Loading...</p>';
+
+                const res = await AITeacherAssistant.apiCall(`/pdfs/list?student_id=1&subject=${subject}`);
+                if (res.success) {
+                    if (res.data.length === 0) {
+                        list.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">No PDFs for ${subject} yet.</p>`;
+                        return;
+                    }
+
+                    list.innerHTML = '';
+                    res.data.forEach(pdf => {
+                        list.innerHTML += `
+                        <div class="pdf-item">
+                            <i class="fas fa-file-pdf"></i>
+                            <span>${pdf.filename}</span>
+                        </div>
+                    `;
+                    });
+                }
+            } catch (e) {
+                document.getElementById('pdf-list').innerHTML = '<p style="text-align: center; color: #e53e3e;">Failed to load PDFs.</p>';
+            }
+        }
+
+    </script>
+
+    <style>
+        @keyframes fadeOut {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -100px) scale(1.2);
+            }
+        }
+    </style>
+    {% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Student Analytics - AI Teacher Assistant{% endblock %}
+
+{% block content %}
+<div class="analytics">
+    <h2 class="page-title"><i class="fas fa-chart-line"></i> Student Analytics</h2>
+    <p class="page-subtitle">Get insights into student performance and receive personalized recommendations!</p>
+
+    <div class="form-container">
+        <form id="analytics-form">
+            <div class="form-group">
+                <label for="student_name">
+                    <i class="fas fa-user"></i> Student Name
+                </label>
+                <input type="text" id="student_name" name="student_name" placeholder="e.g., John Doe" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="subject">
+                        <i class="fas fa-book"></i> Subject
+                    </label>
+                    <select id="subject" name="subject" required>
+                        <option value="">Choose subject...</option>
+                        <option value="Mathematics">Mathematics</option>
+                        <option value="Physics">Physics</option>
+                        <option value="Chemistry">Chemistry</option>
+                        <option value="Biology">Biology</option>
+                        <option value="Computer Science">Computer Science</option>
+                        <option value="English">English</option>
+                        <option value="History">History</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="grade_level">
+                        <i class="fas fa-graduation-cap"></i> Grade Level
+                    </label>
+                    <select id="grade_level" name="grade_level" required>
+                        <option value="">Select grade...</option>
+                        <option value="Grade 6">Grade 6</option>
+                        <option value="Grade 7">Grade 7</option>
+                        <option value="Grade 8">Grade 8</option>
+                        <option value="Grade 9">Grade 9</option>
+                        <option value="Grade 10">Grade 10</option>
+                        <option value="Grade 11">Grade 11</option>
+                        <option value="Grade 12">Grade 12</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="performance_data">
+                    <i class="fas fa-table"></i> Performance Data
+                </label>
+                <textarea id="performance_data" name="performance_data" rows="8" placeholder="Enter test scores, quiz results, or any performance data...
+
+Example:
+Test 1: 75/100
+Test 2: 82/100
+Quiz 1: 18/20
+Assignment 1: 45/50
+
+The more data you provide, the better the analysis!" required></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-large">
+                <i class="fas fa-chart-bar"></i> Analyze Performance
+            </button>
+        </form>
+    </div>
+
+    <div id="result-container" class="result-container" style="display:none;">
+        <h3><i class="fas fa-check-circle" style="color: var(--success);"></i> Analysis Complete!</h3>
+        <div id="analytics-result" class="result-content"></div>
+        <div class="result-actions">
+            <button onclick="copyResult()" class="btn btn-secondary">
+                <i class="fas fa-copy"></i> Copy Analysis
+            </button>
+            <button onclick="exportPDF()" class="btn btn-secondary">
+                <i class="fas fa-file-pdf"></i> Export Report
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentAnalysisId = null;
+
+    // Setup auto-save
+    AITeacherAssistant.setupAutoSave('analytics-form', 'analytics-draft');
+
+    document.getElementById('analytics-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!AITeacherAssistant.validateForm(e.target)) {
+            return;
+        }
+
+        const formData = {
+            student_name: document.getElementById('student_name').value,
+            subject: document.getElementById('subject').value,
+            grade_level: document.getElementById('grade_level').value,
+            performance_data: document.getElementById('performance_data').value
+        };
+
+        const btn = e.target.querySelector('button[type="submit"]');
+        AITeacherAssistant.setButtonLoading(btn, true);
+        AITeacherAssistant.showLoading('Analyzing performance data... 📊');
+
+        try {
+            const result = await AITeacherAssistant.apiCall('/analytics/analyze', 'POST', formData);
+
+            if (result.success) {
+                currentAnalysisId = result.analysis_id;
+                displayAnalysis(result.data);
+                document.getElementById('result-container').style.display = 'block';
+                AITeacherAssistant.showToast('Analysis ready! Check out the insights! 💡', 'success');
+
+                setTimeout(() => {
+                    AITeacherAssistant.smoothScrollTo(document.getElementById('result-container'));
+                }, 300);
+            } else {
+                AITeacherAssistant.showToast('Oops! ' + (result.error || 'Something went wrong'), 'error');
+            }
+        } catch (error) {
+            AITeacherAssistant.showToast('Failed to analyze performance. Please try again!', 'error');
+            console.error(error);
+        } finally {
+            AITeacherAssistant.setButtonLoading(btn, false);
+            AITeacherAssistant.hideLoading();
+        }
+    });
+
+    function displayAnalysis(analysis) {
+        const content = analysis.analysis_text || 'No analysis available';
+        document.getElementById('analytics-result').innerHTML = `<pre>${content}</pre>`;
+    }
+
+    async function exportPDF() {
+        if (!currentAnalysisId) {
+            AITeacherAssistant.showToast('No analysis to export', 'warning');
+            return;
+        }
+        window.open(`/api/analytics/export/${currentAnalysisId}`, '_blank');
+        AITeacherAssistant.showToast('Opening PDF export...', 'info');
+    }
+
+    function copyResult() {
+        const text = document.getElementById('analytics-result').textContent;
+        AITeacherAssistant.copyToClipboard(text);
+    }
+</script>
+{% endblock %}
